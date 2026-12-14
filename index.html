@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>LORDLY BOOK PROTECT</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#172033;background:#f3f5f8}
+*{box-sizing:border-box} body{margin:0;padding:18px 14px 40px}
+main{max-width:760px;margin:0 auto;background:#fff;padding:24px 20px;border-radius:18px;box-shadow:0 8px 30px #17243a12}
+h1{margin:0;font-size:25px;letter-spacing:.2px;color:#172033}.gold{color:#a77b28}
+.intro{line-height:1.55;color:#536176;margin:10px 0 18px}
+.note{font-size:13px;line-height:1.5;background:#fbf7ed;padding:13px;border-left:3px solid #b28a3e;border-radius:7px;color:#574a31}
+label{display:block;font-weight:650;margin:18px 0 7px}
+input[type=text],input[type=email],input[type=file]{display:block;width:100%;padding:13px;border:1px solid #ccd3df;border-radius:10px;font-size:16px;background:#fff;color:#172033}
+input[type=file]{padding:10px}
+button{border:0;border-radius:10px;padding:14px 16px;font-weight:700;font-size:15px;cursor:pointer;min-height:48px}
+button:disabled{opacity:.55;cursor:wait}
+.primary{background:#17243a;color:#fff;margin-top:20px;width:100%}
+.secondary{background:#edf0f5;color:#17243a;flex:1}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+#status{margin-top:15px;padding:12px;border-radius:9px;background:#f3f5f8;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+#registry{overflow-x:auto}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}
+td,th{padding:9px 7px;border-bottom:1px solid #e4e8ef;text-align:left;overflow-wrap:anywhere}th{color:#5d6879}
+small{color:#68758a;line-height:1.5}.section{margin-top:24px} .badge{display:inline-block;background:#f0e8d7;color:#74551d;border-radius:30px;padding:5px 10px;font-size:12px;font-weight:700;margin-bottom:12px}
+@media(min-width:600px){body{padding:32px 20px}main{padding:30px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="badge">OUTIL DE PERSONNALISATION PDF</div>
+  <h1>LORDLY <span class="gold">BOOK PROTECT</span></h1>
+  <p class="intro">Générateur de copies personnalisées de <b>Nos choix de vie — Tome 1 : Le sacrifice</b>.</p>
+  <div class="note"><b>À savoir :</b> le traitement du PDF se fait dans ce navigateur. Le fichier original n'est pas téléversé par cette page. Le code discret facilite l'identification d'une copie qui circule, mais ne bloque pas la copie et ne garantit pas qu'une fuite sera toujours identifiable. Le registre est conservé sur cet appareil uniquement : exporte-le régulièrement.</div>
+
+  <label for="pdf">1. Sélectionner le PDF original</label>
+  <input id="pdf" type="file" accept="application/pdf,.pdf">
+
+  <label for="name">2. Nom du destinataire</label>
+  <input id="name" type="text" autocomplete="name" placeholder="Ex. : Awa Kouassi">
+
+  <label for="email">3. Adresse e-mail du destinataire</label>
+  <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="Ex. : awa@email.com">
+
+  <button class="primary" id="generate">Générer la copie personnalisée</button>
+  <div id="status" role="status" aria-live="polite">Prête. Sélectionne ton PDF pour commencer.</div>
+
+  <div class="section">
+    <h3>Registre des copies générées</h3>
+    <div class="row">
+      <button class="secondary" id="csv">Exporter le registre CSV</button>
+      <button class="secondary" id="clear">Effacer le registre</button>
+    </div>
+    <div id="registry"></div>
+  </div>
+  <p class="section"><small>Le code apparaît en gris très clair au bas de chaque page et dans les métadonnées du PDF. L'adresse e-mail sert à identifier le destinataire dans les métadonnées ; aucun e-mail n'est envoyé automatiquement par cette version.</small></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const KEY = 'lordly_book_protect_registry_v2';
+const currentYear = new Date().getFullYear();
+
+function records(){
+  try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v : []; }
+  catch(e){ return []; }
+}
+function save(list){ localStorage.setItem(KEY, JSON.stringify(list)); render(); }
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function nextCode(){
+  const prefix = 'NCD-' + currentYear + '-';
+  const nums = records().map(r => {
+    const m = String(r.code || '').match(/^NCD-\d{4}-(\d+)$/);
+    return m ? Number(m[1]) : 0;
+  });
+  return prefix + String(Math.max(0, ...nums) + 1).padStart(4, '0');
+}
+function render(){
+  const list = records();
+  $('registry').innerHTML = list.length
+    ? `<table><thead><tr><th>Code</th><th>Destinataire</th><th>Date</th></tr></thead><tbody>${list.slice().reverse().map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}<br><small>${esc(r.email)}</small></td><td>${esc(r.date)}</td></tr>`).join('')}</tbody></table>`
+    : '<small>Aucune copie enregistrée sur cet appareil.</small>';
+}
+function setStatus(msg){ $('status').textContent = msg; }
+async function deliverFile(blob, filename){
+  const file = new File([blob], filename, {type: blob.type || 'application/octet-stream'});
+  if (navigator.share && navigator.canShare && navigator.canShare({files:[file]})) {
+    try { await navigator.share({files:[file], title:filename}); return 'share'; }
+    catch(err){ if (err.name === 'AbortError') return 'cancelled'; }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.target = '_blank'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 120000);
+  return 'download';
+}
+
+$('generate').addEventListener('click', async () => {
+  const file = $('pdf').files[0];
+  const name = $('name').value.trim();
+  const email = $('email').value.trim();
+  if (!file) return setStatus('Sélectionne d’abord le PDF original.');
+  if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) return setStatus('Le fichier sélectionné doit être un PDF.');
+  if (!name || !email || !$('email').checkValidity()) return setStatus('Renseigne le nom et une adresse e-mail valide.');
+  if (!window.PDFLib) return setStatus('La bibliothèque PDF ne s’est pas chargée. Vérifie ta connexion Internet, puis actualise la page.');
+  const button = $('generate');
+  button.disabled = true;
+  setStatus('Génération en cours… Ne ferme pas cette page.');
+  try {
+    const pdf = await PDFLib.PDFDocument.load(await file.arrayBuffer());
+    const code = nextCode();
+    pdf.setTitle('Nos choix de vie — Tome 1 : Le sacrifice');
+    pdf.setAuthor('Mary O. AGUGUA');
+    pdf.setSubject('Copie personnelle attribuée à ' + name);
+    pdf.setKeywords(['Nos choix de vie', 'Mary O. AGUGUA', code, email]);
+    pdf.setCreator('LORDLY BOOK PROTECT');
+    const font = await pdf.embedFont(PDFLib.StandardFonts.Helvetica);
+    const pages = pdf.getPages();
+    pages.forEach((page, i) => {
+      const {width} = page.getSize();
+      const label = code + ' • ' + (i + 1) + '/' + pages.length;
+      page.drawText(label, {x:Math.max(8, width - 112), y:5, size:4.2, font, color:PDFLib.rgb(.78,.78,.78), opacity:.58});
+    });
+    const out = await pdf.save();
+    const blob = new Blob([out], {type:'application/pdf'});
+    const filename = code + '-Nos-choix-de-vie.pdf';
+    const date = new Date().toLocaleString('fr-FR');
+    const list = records();
+    list.push({code, name, email, date, filename});
+    save(list);
+    const result = await deliverFile(blob, filename);
+    if (result === 'cancelled') setStatus('Copie créée et inscrite au registre sous ' + code + '. Le partage a été annulé : utilise le bouton de partage/téléchargement du navigateur pour récupérer le PDF.');
+    else if (result === 'share') setStatus('Copie créée : ' + code + '\\nLe menu de partage iPhone est ouvert. Choisis « Enregistrer dans Fichiers » ou ton application de messagerie.');
+    else setStatus('Copie créée : ' + code + '\\nLe PDF devrait être téléchargé ou ouvert dans un nouvel onglet. Sur iPhone, utilise le bouton Partager de Safari puis « Enregistrer dans Fichiers ».');
+  } catch(e) {
+    console.error(e);
+    setStatus('Erreur pendant la génération : ' + (e.message || e) + '\\nVérifie que le PDF est lisible et réessaie.');
+  } finally { button.disabled = false; }
+});
+
+$('csv').addEventListener('click', async () => {
+  const list = records();
+  if (!list.length) return setStatus('Le registre est vide.');
+  const rows = [['Code','Nom','Email','Date','Fichier'], ...list.map(r => [r.code,r.name,r.email,r.date,r.filename])];
+  const csv = '\\uFEFF' + rows.map(row => row.map(v => '"' + String(v ?? '').replace(/"/g,'""') + '"').join(';')).join('\\r\\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+  const result = await deliverFile(blob, 'registre_Lordly_Book_Protect.csv');
+  setStatus(result === 'share' ? 'Choisis où enregistrer ou partager le registre.' : 'Export du registre lancé.');
+});
+$('clear').addEventListener('click', () => {
+  if (confirm('Effacer le registre stocké sur cet appareil ? Exporte-le d’abord si tu souhaites le conserver.')) {
+    localStorage.removeItem(KEY); render(); setStatus('Registre de cet appareil effacé.');
+  }
+});
+render();
+})();
+</script>
+</body>
+</html>
